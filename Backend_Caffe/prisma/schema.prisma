@@ -1,0 +1,151 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  phone     String?
+  role      Role     @default(USER)
+
+  tenantId  Int?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  recommendations Recommendation[]
+  favorites       Favorite[]
+  activityLogs    ActivityLog[] 
+}
+
+model Tenant {
+  id        Int      @id @default(autoincrement())
+  name      String
+  address   String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  cafes     Cafe[]
+  criteria  Criteria[]
+}
+
+model Cafe {
+  id          Int      @id @default(autoincrement())
+  tenantId    Int
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  name        String
+  image       String?
+  lokasi      String?
+  address     String
+  description String?
+
+  isActive    Boolean  @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  values      CafeCriteriaValue[]
+  favoritedBy Favorite[]
+}
+
+model Criteria {
+  id          Int      @id @default(autoincrement())
+  tenantId    Int
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  code        String
+  name        String
+  type        CriteriaType
+  weight      Float
+  description String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  cafeValues  CafeCriteriaValue[]
+
+  @@unique([tenantId, code])
+}
+
+model CafeCriteriaValue {
+  id         Int      @id @default(autoincrement())
+
+  cafeId     Int
+  criteriaId Int
+  value      Float
+
+  cafe       Cafe     @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  criteria   Criteria @relation(fields: [criteriaId], references: [id], onDelete: Cascade)
+
+  @@unique([cafeId, criteriaId])
+}
+
+model Recommendation {
+  id         Int      @id @default(autoincrement())
+
+  userId     Int
+  totalScore Float
+  method     String
+  result     Json
+
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum CriteriaType {
+  COST
+  BENEFIT
+}
+
+// Faforite user
+model Favorite {
+  id        Int      @id @default(autoincrement())
+
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  cafeId    Int
+  cafe      Cafe     @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, cafeId])
+}
+
+// Actifity
+model ActivityLog {
+  id          Int      @id @default(autoincrement())
+
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  action      String   // contoh: "CREATE_CAFE", "DELETE_USER", "CALCULATE_RECOMMENDATION"
+  entityType  String   // contoh: "Cafe", "User", "Recommendation", "Tenant"
+  entityId    Int?
+  description String
+
+  createdAt   DateTime @default(now())
+}
